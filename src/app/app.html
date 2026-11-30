@@ -1,0 +1,95 @@
+<header class="top band">
+  <div class="wrap">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 26V6M6 12h9a4 4 0 0 1 4 4v0M6 20h15a4 4 0 0 1 4 4" /><circle cx="19" cy="16" r="3"/><circle cx="25" cy="24" r="3"/><circle cx="6" cy="6" r="3"/></svg>
+      <span>Branchout</span>
+    </div>
+    <h1>Pick a topic. Watch it branch out.</h1>
+    <form class="start" (submit)="$event.preventDefault(); startTopic(topicIn)">
+      <label class="sr" for="topic">Start a new topic</label>
+      <input #topicIn id="topic" placeholder="Start any topic, e.g. Ancient Rome" autocomplete="off" maxlength="80">
+      <button type="submit">Start</button>
+    </form>
+    <div class="maps" role="list" aria-label="Your topic trees">
+      @for (m of maps(); track m.id) {
+        <button role="listitem" class="chip" [class.on]="m.id === root().id" (click)="switchMap(m)">{{ m.title }}</button>
+      }
+    </div>
+  </div>
+</header>
+
+<main class="treeband">
+  <div class="bar wrap">
+    <p class="meta">Tap a card to branch it out. Tap again to fold it. {{ shown() }} of {{ total() }} topics showing.</p>
+    <div class="baracts">
+      <button class="ghost" (click)="expandAll()">Expand all</button>
+      <button class="ghost" (click)="collapseAll()">Fold all</button>
+    </div>
+  </div>
+
+  <div class="canvas" #canvas>
+    <ul class="tree" role="tree" [attr.aria-label]="root().title">
+      <ng-container [ngTemplateOutlet]="nodeTpl" [ngTemplateOutletContext]="{ $implicit: root(), parent: null, depth: 0 }" />
+    </ul>
+  </div>
+
+  <div class="foot wrap">
+    @if (maps().length > 1) { <button class="ghost" (click)="deleteMap()">Delete this tree</button> }
+    <button class="ghost" (click)="resetAll()">Reset to starter trees</button>
+    @if (!ai.available()) {
+      <p class="note">Starter trees are built in. Branching with Claude turns on when this page runs inside Claude; until then, add branches by hand with +.</p>
+    }
+  </div>
+</main>
+
+<ng-template #nodeTpl let-n let-parent="parent" let-depth="depth">
+  <li class="tn" role="treeitem" [class.root]="!parent" [class.lit]="lit().has(n.id)"
+      [attr.aria-expanded]="kids(n) ? isOpen(n) : null">
+    <div class="cardwrap">
+      <button class="card tc" [class.sel]="selected() === n.id" [class.isopen]="isOpen(n)" (click)="toggle(n)">
+        <span class="lvl">Level {{ depth + 1 }}</span>
+        <span class="tt">{{ n.title }}</span>
+        <span class="tb">{{ (selected() === n.id && n.summary) ? n.summary : n.blurb }}</span>
+        <span class="tf">
+          @if (isBusy(n)) { Growing branches… }
+          @else if (kids(n)) { {{ isOpen(n) ? 'Fold' : 'Branch out' }} · {{ kids(n) }} }
+          @else if (ai.available()) { Grow branches }
+          @else { No branches yet }
+        </span>
+      </button>
+      <button class="mini add" (click)="showAdd(n, $event)" [attr.aria-label]="'Add a branch to ' + n.title" title="Add a branch">+</button>
+      @if (parent) {
+        <button class="mini x" (click)="remove(parent, n, $event)" [attr.aria-label]="'Remove ' + n.title" title="Remove">×</button>
+      }
+    </div>
+
+    @if (isOpen(n) && (kids(n) || isBusy(n) || adding() === n.id || error()?.id === n.id)) {
+      <ul class="kids" role="group" [attr.data-kids]="n.id">
+        @for (c of n.children ?? []; track c.id) {
+          <ng-container [ngTemplateOutlet]="nodeTpl" [ngTemplateOutletContext]="{ $implicit: c, parent: n, depth: depth + 1 }" />
+        }
+        @if (isBusy(n)) {
+          @for (s of [1,2,3]; track s) { <li class="tn"><div class="card tc skel" aria-hidden="true"><i></i><i></i></div></li> }
+        }
+        @if (error()?.id === n.id) { <li class="tn"><p class="card err" role="alert">{{ error()!.msg }}</p></li> }
+        @if (adding() === n.id) {
+          <li class="tn">
+            <form class="card addform" (submit)="$event.preventDefault(); addBranch(n, inp)">
+              <label class="sr" [attr.for]="'add-' + n.id">New branch under {{ n.title }}</label>
+              <input #inp [id]="'add-' + n.id" placeholder="New branch" maxlength="80" autocomplete="off" (keydown.escape)="adding.set(null)">
+              <button type="submit">Add</button>
+            </form>
+          </li>
+        }
+      </ul>
+    }
+  </li>
+</ng-template>
+
+@if (undo(); as u) {
+  <div class="toast" role="status">
+    Removed “{{ u.node.title }}”
+    <button (click)="restore()">Undo</button>
+    <button class="close" (click)="undo.set(null)" aria-label="Dismiss">×</button>
+  </div>
+}
