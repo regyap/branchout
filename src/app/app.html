@@ -2,7 +2,7 @@
   <div class="wrap">
     <div class="brand">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 26V6M6 12h9a4 4 0 0 1 4 4v0M6 20h15a4 4 0 0 1 4 4" /><circle cx="19" cy="16" r="3"/><circle cx="25" cy="24" r="3"/><circle cx="6" cy="6" r="3"/></svg>
-      <span>Branchout</span>
+      <span>Infomap</span>
     </div>
     <h1>Pick a topic. Watch it branch out.</h1>
     <form class="start" (submit)="$event.preventDefault(); startTopic(topicIn)">
@@ -36,8 +36,16 @@
   <div class="foot wrap">
     @if (maps().length > 1) { <button class="ghost" (click)="deleteMap()">Delete this tree</button> }
     <button class="ghost" (click)="resetAll()">Reset to starter trees</button>
-    @if (!ai.available()) {
-      <p class="note">Starter trees are built in. Branching with Claude turns on when this page runs inside Claude; until then, add branches by hand with +.</p>
+    @if (ai.status()) {
+      <p class="note" role="status" aria-live="polite">{{ ai.status() }}</p>
+    }
+    @if (ai.engine() === 'claude') {
+      <p class="note">Growing branches with Claude.</p>
+    } @else if (ai.engine() === 'local') {
+      <p class="note">Claude isn’t available here, so “Grow branches” runs a small open model on your device
+        ({{ ai.localModel() || 'Qwen2.5 0.5B, then Llama 3.2 1B' }}). The first use downloads it once; nothing leaves your browser.</p>
+    } @else {
+      <p class="note">Starter trees are built in. This browser can’t run the on-device model (no WebGPU), and Claude isn’t available here, so add branches by hand with +.</p>
     }
   </div>
 </main>
@@ -51,7 +59,7 @@
         <span class="tt">{{ n.title }}</span>
         <span class="tb">{{ (selected() === n.id && n.summary) ? n.summary : n.blurb }}</span>
         <span class="tf">
-          @if (isBusy(n)) { Growing branches… }
+          @if (isBusy(n)) { {{ ai.status() || 'Growing branches…' }} }
           @else if (kids(n)) { {{ isOpen(n) ? 'Fold' : 'Branch out' }} · {{ kids(n) }} }
           @else if (ai.available()) { Grow branches }
           @else { No branches yet }

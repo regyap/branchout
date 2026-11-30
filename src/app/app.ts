@@ -55,7 +55,7 @@ export class App {
     this.selected.set(n.id);
     this.error.set(null);
     if (this.isOpen(n)) { this.setOpen(n.id, false); return; }
-    if (!this.kids(n) && this.ai.available()) { this.grow(n); return; }
+    if (!this.kids(n) && this.ai.claude()) { this.grow(n); return; }
     this.setOpen(n.id, true);
     this.reveal(n.id);
   }
@@ -77,9 +77,9 @@ export class App {
       this.error.set({
         id: n.id, msg: code === 'rate_limited' ? 'Too many requests. Wait a moment and try again.'
           : code === 'not_granted' ? 'Branching with Claude wasn’t allowed. Add branches by hand instead.'
-            : 'Couldn’t grow branches this time. Try again or add one by hand.'
+            : this.ai.engine() === 'local' ? 'The on-device model couldn’t grow branches this time. Try again or add one by hand.'
+              : 'Couldn’t grow branches this time. Try again or add one by hand.'
       });
-      if (code === 'not_granted') this.ai.available.set(false);
       if (!this.kids(n)) this.setOpen(n.id, false);
     } finally {
       this.busy.update(s => { const x = new Set(s); x.delete(n.id); return x; });
@@ -110,7 +110,7 @@ export class App {
     this.selected.set(node.id);
     input.value = '';
     this.commit();
-    if (this.ai.available()) this.grow(node);
+    if (this.ai.claude()) this.grow(node);
   }
   switchMap(m: TopicNode) {
     this.rootId.set(m.id); this.selected.set(m.id); this.error.set(null);
