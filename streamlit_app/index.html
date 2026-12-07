@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>Project Infomap · Streamlit edition</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌳</text></svg>" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      // Streamlit running fully in the browser (stlite + Pyodide). No server needed,
+      // so this page can live on GitHub Pages next to the Angular app.
+      import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.js";
+      mount(
+        {
+          requirements: ["requests", "pyodide-http"],
+          entrypoint: "app.py",
+          files: {
+            "app.py": { url: "./app.py" },
+            "brancher.py": { url: "./brancher.py" },
+            "topics.py": { url: "./topics.py" },
+          },
+          streamlitConfig: {
+            "theme.base": "light",
+            "theme.primaryColor": "#f59e0b",
+            "client.toolbarMode": "viewer",
+          },
+        },
+        document.getElementById("root"),
+      );
+    </script>
+  </body>
+</html>

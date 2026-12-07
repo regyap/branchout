@@ -25,6 +25,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx ng build
+      - name: Add the Streamlit edition (stlite, runs in the browser) at /streamlit/
+        run: |
+          mkdir -p dist/topic-tree/browser/streamlit
+          cp streamlit_app/index.html streamlit_app/app.py streamlit_app/brancher.py streamlit_app/topics.py dist/topic-tree/browser/streamlit/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

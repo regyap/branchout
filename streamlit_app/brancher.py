@@ -1,17 +1,23 @@
 """Grows subtopics. Same prompt and JSON shape as src/app/brancher.ts.
 
-Fallback chain (server-side, so API keys never reach the browser):
-1. Claude, via the Anthropic API (ANTHROPIC_API_KEY in st.secrets or the environment)
-2. A local Ollama model (OLLAMA_HOST / OLLAMA_MODEL), if one is running
+Fallback chain:
+1. Claude, via the Anthropic API. The key comes from st.secrets / the environment
+   (server), or from the visitor's own key typed into the sidebar (GitHub Pages build).
+2. A local Ollama model (OLLAMA_HOST / OLLAMA_MODEL), if one is running (server only)
 3. Nothing: the user adds branches by hand
+
+Uses plain `requests` (no SDK) so the same code runs on a server and, via stlite
++ pyodide-http, entirely in the browser.
 """
 from __future__ import annotations
 
 import json
 import os
+import sys
 
 import requests
 
+IN_BROWSER = sys.platform == "emscripten"  # running under stlite / Pyodide
 DEFAULT_CLAUDE_MODEL = "claude-haiku-4-5"
 DEFAULT_OLLAMA_MODEL = "qwen2.5:0.5b"
 
@@ -33,7 +39,18 @@ def _setting(name: str, default: str = "") -> str:
 
 
 def claude_key() -> str:
-    return _setting("ANTHROPIC_API_KEY")
+    key = _setting("ANTHROPIC_API_KEY")
+    if key:
+        return key
+    try:  # a visitor's own key, typed into the sidebar; lives only in their session
+        import streamlit as st
+        return str(st.session_state.get("user_api_key", "")).strip()
+    except Exception:
+        return ""
+
+
+def key_from_server() -> bool:
+    return bool(_setting("ANTHROPIC_API_KEY"))
 
 
 def claude_model() -> str:
@@ -49,6 +66,8 @@ def ollama_model() -> str:
 
 
 def ollama_up() -> bool:
+    if IN_BROWSER:
+        return False
     try:
         return requests.get(f"{ollama_host()}/api/tags", timeout=1).ok
     except Exception:
@@ -96,20 +115,32 @@ def clean(raw: dict) -> dict:
 
 
 def _ask_claude(prompt: str) -> dict:
-    import anthropic
-    client = anthropic.Anthropic(api_key=claude_key())
-    try:
-        msg = client.messages.create(
-            model=claude_model(),
-            max_tokens=800,
-            system="You reply with a single JSON object and nothing else.",
-            messages=[{"role": "user", "content": prompt}],
-        )
-    except anthropic.RateLimitError as e:
-        raise BranchError("Too many requests. Wait a moment and try again.", "rate_limited") from e
-    except anthropic.AuthenticationError as e:
-        raise BranchError("The Anthropic API key was rejected.", "auth") from e
-    text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
+    headers = {
+        "x-api-key": claude_key(),
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+    }
+    if IN_BROWSER:  # the call goes straight from the visitor's browser to Anthropic
+        headers["anthropic-dangerous-direct-browser-access"] = "true"
+    r = requests.post(
+        "https://api.anthropic.com/v1/messages",
+        headers=headers,
+        json={
+            "model": claude_model(),
+            "max_tokens": 800,
+            "system": "You reply with a single JSON object and nothing else.",
+            "messages": [{"role": "user", "content": prompt}],
+        },
+        timeout=60,
+    )
+    if r.status_code == 429:
+        raise BranchError("Too many requests. Wait a moment and try again.", "rate_limited")
+    if r.status_code in (401, 403):
+        raise BranchError("The Anthropic API key was rejected.", "auth")
+    if r.status_code == 404:
+        raise BranchError(f"Model `{claude_model()}` wasn't found. Set ANTHROPIC_MODEL.", "model")
+    r.raise_for_status()
+    text = "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text")
     return extract_json(text)
 
 

@@ -215,6 +215,10 @@ with st.sidebar:
     st.title("🌳 Project Infomap")
     st.caption("A mind map that expands as you go.")
 
+    if not brancher.key_from_server():
+        st.text_input("Your Anthropic API key (optional)", key="user_api_key", type="password",
+                      help="Used only in this browser tab to grow branches with Claude. "
+                           "Not saved anywhere.")
     avail = brancher.engines()
     if "claude" in avail:
         st.success(f"Branches by **Claude** (`{brancher.claude_model()}`)", icon="✨")
@@ -222,7 +226,7 @@ with st.sidebar:
         st.info(f"Branches by local **Ollama** (`{brancher.ollama_model()}`)", icon="💻")
     else:
         st.warning("No AI set up: starter trees and adding by hand still work. "
-                   "Add `ANTHROPIC_API_KEY` to secrets to grow branches.", icon="✋")
+                   "Add an Anthropic API key to grow branches.", icon="✋")
     if len(avail) > 1:
         st.caption("Fallback: " + " → ".join(avail) + " → by hand")
 
