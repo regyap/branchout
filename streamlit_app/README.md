@@ -2,6 +2,11 @@
 
 The same tap-to-branch mind map as the Angular app, as a Python Streamlit app.
 
+It looks the same too: `mindmap/index.html` is a small custom Streamlit component that draws the
+cobalt canvas, index cards and branch lines with the Angular app's CSS. It only reports taps;
+`app.py` keeps the trees and calls Claude, then redraws. Settings (API key, export/import) are in
+the sidebar (» at the top left).
+
 ## Run locally
 ```bash
 cd streamlit_app
