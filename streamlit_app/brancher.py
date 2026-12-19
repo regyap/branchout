@@ -4,7 +4,7 @@ Fallback chain:
 1. Claude, via the Anthropic API. The key comes from st.secrets / the environment
    (server), or from the visitor's own key typed into the sidebar (GitHub Pages build).
 2. A local Ollama model (OLLAMA_HOST / OLLAMA_MODEL), if one is running (server only)
-3. Nothing: the user adds branches by hand
+3. Wikipedia (free, no key): an article's sections become branches (see wiki.py)
 
 Uses plain `requests` (no SDK) so the same code runs on a server and, via stlite
 + pyodide-http, entirely in the browser.
@@ -81,6 +81,7 @@ def engines() -> list[str]:
         out.append("claude")
     if ollama_up():
         out.append("ollama")
+    out.append("wikipedia")  # always there as the free fallback
     return out
 
 
@@ -166,15 +167,29 @@ def _ask_ollama(prompt: str) -> dict:
 ASK = {"claude": _ask_claude, "ollama": _ask_ollama}
 
 
-def branch(path: list[str], existing: list[str]) -> tuple[dict, str]:
-    """Returns (branches, engine_used). Tries each available engine in order."""
+def _from_wiki(path: list[str], existing: list[str], hint: dict | None) -> dict:
+    import wiki
+    try:
+        r = wiki.branch(path, existing, hint)
+    except wiki.WikiError as e:
+        raise BranchError(str(e), "wiki_empty") from e
+    out = clean(r)
+    for s, raw in zip(out["subtopics"], r["subtopics"]):  # keep where each branch came from
+        if raw.get("wiki"):
+            s["wiki"] = raw["wiki"]
+    return out
+
+
+def branch(path: list[str], existing: list[str], hint: dict | None = None) -> tuple[dict, str]:
+    """Returns (branches, engine_used). Tries each available engine in order.
+    `hint` is the node's Wikipedia source, if it came from Wikipedia."""
     prompt = build_prompt(path, existing)
     available = engines()
-    if not available:
-        raise BranchError("No AI engine is set up. Add branches by hand instead.", "unavailable")
     last: Exception | None = None
     for name in available:
         try:
+            if name == "wikipedia":
+                return _from_wiki(path, existing, hint), name
             return clean(ASK[name](prompt)), name
         except Exception as e:  # try the next engine
             last = e

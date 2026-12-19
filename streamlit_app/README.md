@@ -31,7 +31,7 @@ GitHub Pages only serves static files, so this build uses [stlite](https://githu
 |---|---|---|
 | 1 | Claude via the Anthropic API (`ANTHROPIC_API_KEY` in secrets, or a key typed into the sidebar; model `ANTHROPIC_MODEL`, default `claude-haiku-4-5`) | A key is set |
 | 2 | Local Ollama (`OLLAMA_HOST`, `OLLAMA_MODEL`, default `qwen2.5:0.5b`) | Ollama is running (server only) |
-| 3 | You | Neither is available |
+| 3 | Wikipedia (free, no key): an article's sections become branches, sub-sections the next level, then related articles, so it keeps going deeper | Always, as the fallback |
 
 When run on a server, a key in st.secrets never reaches the browser.
 
