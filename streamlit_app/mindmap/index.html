@@ -156,6 +156,7 @@ function nodeHtml(n, parent, depth, open, lit) {
 function engineNote() {
   if (A.engine === "claude") return "Growing branches with Claude.";
   if (A.engine === "ollama") return "Growing branches with a local Ollama model.";
+  if (A.engine === "wikipedia") return "Growing branches from Wikipedia (free). Add an Anthropic API key in the sidebar (» top-left) to grow them with Claude instead.";
   return "Starter trees are built in. Add an Anthropic API key (sidebar, top-left ») to grow branches with Claude, or add branches by hand with +.";
 }
 

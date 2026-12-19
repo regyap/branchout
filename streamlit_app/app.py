@@ -77,11 +77,13 @@ def grow(node_id: str) -> None:
     S.selected = node_id
     S.error = None
     try:
-        r, _ = brancher.branch([x["title"] for x in path], [c["title"] for c in n.get("children") or []])
+        r, _ = brancher.branch([x["title"] for x in path], [c["title"] for c in n.get("children") or []],
+                               n.get("wiki"))
         if r["summary"] and not n.get("summary"):
             n["summary"] = r["summary"]
         n.setdefault("children", []).extend(
-            {"id": new_id(), "title": s["title"], "blurb": s["blurb"], "children": []} for s in r["subtopics"])
+            {"id": new_id(), "title": s["title"], "blurb": s["blurb"], "children": [],
+             **({"wiki": s["wiki"]} if s.get("wiki") else {})} for s in r["subtopics"])
         S.open.add(node_id)
         S.reveal = node_id
     except brancher.BranchError as e:
@@ -226,7 +228,8 @@ with st.sidebar:
     elif "ollama" in avail:
         st.info(f"Branches by local Ollama (`{brancher.ollama_model()}`)", icon="💻")
     else:
-        st.warning("No AI set up. Starter trees and adding by hand with + still work.", icon="✋")
+        st.info("Branches come from **Wikipedia** (free). Add an Anthropic API key to grow them with Claude.",
+                icon="📚")
 
     st.divider()
     st.download_button("⬇ This tree as Markdown", f"# {root()['title']}\n\n{to_markdown(root())}\n",
